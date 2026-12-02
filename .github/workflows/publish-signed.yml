@@ -7,13 +7,37 @@ name: Publish Signed Package
 # from GitHub-hosted runners).
 #
 # Usage:
-#   1. Build and sign the package locally, then attach the .nupkg (and .snupkg,
-#      if present) as assets to a GitHub Release, e.g.:
-#        gh release create v4.1.2-signed Autodesk.Forge.Core.4.1.2.nupkg Autodesk.Forge.Core.4.1.2.snupkg --title "v4.1.2 (signed)"
-#   2. Run this workflow from the Actions tab (workflow_dispatch), providing the
+#   1. Download the Autodesk.Forge.Core artifact from the .NET Core workflow run
+#      of the merge to main, ex.:
+#        gh run download <run-id> --repo Autodesk-Forge/forge-api-dotnet-core --name Autodesk.Forge.Core
+#   2. Sign lib/net10.0/Autodesk.Forge.Core.dll from the .nupkg with garasign.
+#      Put the signed DLL back into the .nupkg. Change no other file and keep the
+#      .nupkg file name. The .snupkg does not change, because the signature does
+#      not change the debug ID that links the DLL to its PDB. Ex. in PowerShell,
+#      from the folder with the .nupkg and a "signed" folder with the signed DLL:
+#        Add-Type -AssemblyName System.IO.Compression.FileSystem
+#        $zip = [System.IO.Compression.ZipFile]::Open("$PWD\Autodesk.Forge.Core.5.0.0.nupkg", 'Update')
+#        $zip.GetEntry('lib/net10.0/Autodesk.Forge.Core.dll').Delete()
+#        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$PWD\signed\Autodesk.Forge.Core.dll", 'lib/net10.0/Autodesk.Forge.Core.dll')
+#        $zip.Dispose()
+#      If you also sign the package (dotnet nuget sign), do it last. A change to
+#      the .nupkg after that makes the package signature invalid.
+#   3. Attach the .nupkg and .snupkg as assets to a GitHub Release, ex.:
+#        gh release create v5.0.0 Autodesk.Forge.Core.5.0.0.nupkg Autodesk.Forge.Core.5.0.0.snupkg --title "v5.0.0"
+#   4. Run this workflow from the Actions tab (workflow_dispatch), providing the
 #      release tag and the package id+version (e.g. Autodesk.Forge.Core.4.1.2).
 #      Both the .nupkg and, if attached, the matching .snupkg will be downloaded
 #      and pushed together.
+#   5. Check the result. nuget.org shows the package after validation, usually
+#      in minutes. Search can take up to about an hour. Download the package
+#      from nuget.org and check that the DLL signature is Valid, with the
+#      Autodesk certificate, ex. in PowerShell:
+#        Invoke-WebRequest https://www.nuget.org/api/v2/package/Autodesk.Forge.Core/5.0.0 -OutFile check.zip
+#        Expand-Archive check.zip check
+#        Get-AuthenticodeSignature check\lib\net10.0\Autodesk.Forge.Core.dll | Format-List Status, SignerCertificate
+#      This workflow uses --skip-duplicate, so it passes when the version is
+#      already on nuget.org. This check is the only proof that the signed
+#      package was published.
 
 on:
   workflow_dispatch:
@@ -35,7 +59,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Download signed package(s) from release
         env:

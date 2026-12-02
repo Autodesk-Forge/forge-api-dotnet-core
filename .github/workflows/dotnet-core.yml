@@ -42,11 +42,28 @@ jobs:
       id: test
       run: dotnet test tests/Autodesk.Forge.Core.Test/Autodesk.Forge.Core.Test.csproj
     
-    - name: Publish
+    # Autodesk.Forge.Core must be signed, so CI does not push it to nuget.org.
+    # CI packs it and uploads the package as an artifact. A maintainer signs it
+    # and publishes it with the Publish Signed Package workflow.
+    - name: Pack Core for signing
+      id: pack_core
+      if: ${{ github.event_name =='push' && github.ref == 'refs/heads/main'}}
+      run: dotnet pack src/Autodesk.Forge.Core/Autodesk.Forge.Core.csproj --configuration Release --output ./artifacts
+
+    - name: Upload Core package for signing
+      id: upload_core
+      if: ${{ github.event_name =='push' && github.ref == 'refs/heads/main'}}
+      uses: actions/upload-artifact@v4
+      with:
+        name: Autodesk.Forge.Core
+        path: |
+          artifacts/*.nupkg
+          artifacts/*.snupkg
+        if-no-files-found: error
+
+    - name: Publish E2eTestHelpers
       id: publish_to_Nuget
       if: ${{ github.event_name =='push' && github.ref == 'refs/heads/main'}}
-      run: |
-       dotnet msbuild src/Autodesk.Forge.Core/Autodesk.Forge.Core.csproj /t:Push
-       dotnet msbuild src/Autodesk.Forge.Core.E2eTestHelpers/Autodesk.Forge.Core.E2eTestHelpers.csproj /t:Push
+      run: dotnet msbuild src/Autodesk.Forge.Core.E2eTestHelpers/Autodesk.Forge.Core.E2eTestHelpers.csproj /t:Push
       env:
         NugetApiKey: ${{ secrets.NUGETAPIKEYBYENGOPS }}
