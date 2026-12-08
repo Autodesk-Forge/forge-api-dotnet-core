@@ -57,7 +57,7 @@ jobs:
         id: nuget_login
         uses: NuGet/login@v1
         with:
-          user: moogalm
+          user: ${{ vars.NUGET_TP_USER }}
 
       - name: Push to NuGet.org
         run: |
