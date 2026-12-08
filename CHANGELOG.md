@@ -1,3 +1,11 @@
+### 4.1.2
+
+* First signed release. The `Autodesk.Forge.Core.dll` is now code-signed with Autodesk's certificate via Garasign. No functional change from 4.1.1.
+
+### 4.1.1
+
+* Update `Microsoft.Extensions.*` dependencies to 9.0.0 and `Polly` to 8.5.0.
+
 ### 4.1.0
 
 * Add support for APS alternative environment variables `APS_CLIENT_ID` and `APS_CLIENT_SECRET`

@@ -26,6 +26,7 @@ on:
         required: true
 
 permissions:
+  id-token: write
   contents: read
 
 jobs:
@@ -52,12 +53,18 @@ jobs:
             --dir ./packages \
             --skip-existing || echo "No matching .snupkg asset found, continuing with .nupkg only."
 
+      - name: NuGet Trusted Publishing login
+        id: nuget_login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_TP_USER }}
+
       - name: Push to NuGet.org
         run: |
           for f in ./packages/*.nupkg ./packages/*.snupkg; do
             [ -e "$f" ] || continue
             dotnet nuget push "$f" \
-              -k "${{ secrets.NUGETAPIKEYBYENGOPS }}" \
+              --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" \
               -s https://api.nuget.org/v3/index.json \
               --skip-duplicate
           done
